@@ -247,7 +247,8 @@ end)
 
 ToA:On("PLAYER_LOGIN", function()
 	ToA.playerClass = select(2, UnitClass("player"))
-	ToA:ScanSpellbook()
+	local okScan, errScan = pcall(ToA.ScanSpellbook, ToA) -- a failed read must not stop the bar from starting
+	if not okScan then ToA:Print("|cffff5555spellbook:|r " .. tostring(errScan)) end
 	-- Casters' frame lock: the bar's mover follows it
 	local c = ToA:Casters()
 	if c and c.Listen then
@@ -262,7 +263,7 @@ ToA:On("PLAYER_LOGIN", function()
 		end
 	end
 end)
-ToA:On("SPELLS_CHANGED", function() if ToA.playerClass then ToA:ScanSpellbook() end end)
+ToA:On("SPELLS_CHANGED", function() if ToA.playerClass then pcall(ToA.ScanSpellbook, ToA) end end)
 
 SLASH_TOTEMSOFAZEROTH1 = "/toa"
 SLASH_TOTEMSOFAZEROTH2 = "/totems"
