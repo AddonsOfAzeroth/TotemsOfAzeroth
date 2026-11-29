@@ -1,0 +1,23 @@
+## Interface: 16001
+## Category: Addons of Azeroth
+## Title: Totems of Azeroth
+## Notes: A totem bar for shamans: one button per element, sets per situation made in one grid, Call of the Elements, Totemic Recall and Call, Ghost Wolf.
+## Notes-nlNL: Een totembalk voor shamans: één knop per element, sets per situatie in één raster, Call of the Elements, Totemic Recall en Call, Ghost Wolf.
+## Author: DinX
+## Version: 0.1.0
+## IconTexture: Interface\Icons\Spell_Nature_StoneClawTotem
+## SavedVariables: TotemsOfAzerothDB
+## SavedVariablesPerCharacter: TotemsOfAzerothCharDB
+## OptionalDeps: CastersOfAzeroth
+
+Hub.lua
+libs\LibStub\LibStub.lua
+libs\LibButtonGlow-1.0\LibButtonGlow-1.0.lua
+
+Core.lua
+Locale.lua
+Style.lua
+Totems.lua
+Sets.lua
+Config.lua
+HubEntry.lua
