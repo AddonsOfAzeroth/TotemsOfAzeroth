@@ -11,9 +11,9 @@ A totem bar for shamans, for WoW Forever, by DinX. Works on its own, and fits th
 - **The set editor ("Totem sets")**: all your sets in one grid, a row per situation and a column per element. Click a square to pick its totem or leave the element out, right-click for the default. On top: which set the bar uses. At the bottom: the totem each element's right-click puts down, and whether Call of the Elements holds your set. Changes apply at once, or on the bar after combat.
 - **With Casters of Azeroth**: the rotation helper suggests the totems of your active set and the suggested element glows; the settings are a page in Casters' window. Without Totems of Azeroth, Casters' rotation falls back to a simple built-in totem list.
 - **First load**: your totem sets, switches and bar position are copied from Casters of Azeroth, once.
+- **UI scale**: follows the one UI scale of all Addons of Azeroth, like ElvUI's: the slider "UI scale (all Addons of Azeroth)" in Casters of Azeroth (General, 60%-150%); without Casters, the same choice on this add-on's own settings page. Windows stay where they are when the scale changes. Frames you cast from rescale only after combat.
 
 Every totem is your own click: one click is one cast, or one slot of Call of the Elements. The set editor never casts anything.
-- **UI scale**: follows the one UI scale of all Addons of Azeroth, like ElvUI's: the slider "UI scale (all Addons of Azeroth)" in Casters of Azeroth (General, 60%-150%); without Casters, the same choice on this add-on's own settings page. Windows stay where they are when the scale changes. Frames you cast from rescale only after combat.
 
 ## Commands
 
