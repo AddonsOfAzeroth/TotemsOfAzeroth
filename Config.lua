@@ -1,5 +1,5 @@
 -- Totems of Azeroth by DinX: settings. One page, built with the same calls
--- (Header, Note, Check, Button) inside the Casters of Azeroth window when that
+-- (Header, Note, Check, Choice, Button) inside the Casters of Azeroth window when that
 -- is loaded, else in Blizzard's own settings (AddOns tab).
 local _, ns = ...
 local ToA = ns.ToA
@@ -20,6 +20,13 @@ function C.Build(p)
 	p:Button(L["Move the bar"], function() ToA:SetFramesLocked(not ToA.char.bars.locked) end, 200)
 	p:Check(L["Minimap button"], L["Takes effect after /reload when you turn it off."], function() return not ToA.db.minimap.hide end,
 		function(v) ToA.db.minimap.hide = not v if AddonsOfAzerothHub then AddonsOfAzerothHub:SetHidden(not v) end end)
+	if S:ScaleFromCasters() then
+		p:Note(L["UI scale (all Addons of Azeroth)"] .. ": " .. L["Set in Casters of Azeroth (General)"])
+	else
+		p:Choice(L["UI scale (all Addons of Azeroth)"], S:ScaleChoices(S:UIScale()), function() return S:UIScale() end,
+			function(v) ToA.db.uiScale = v ToA:Fire("SETTINGS", "scale") end)
+		p:Note(L["Like ElvUI's UI scale: every window and bar of our add-ons follows it."])
+	end
 	p:Gap()
 	p:Header(L["Totem bar"])
 	p:Check(L["Totem bar"], L["One button per element with the totem you picked; hover out of combat to pick another. The time it still stands is on the button."], setting("enabled"))
@@ -77,6 +84,25 @@ function Page:Check(label, tip, get, set)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	end
 	self.y = self.y - 28
+end
+
+-- a button that steps through the options
+function Page:Choice(label, opts, get, set)
+	local t = S:Font(self.frame, 12)
+	t:SetPoint("TOPLEFT", 16, self.y - 4)
+	t:SetText(label)
+	local b
+	local function paint()
+		local cur = get()
+		for _, o in ipairs(opts) do if o[1] == cur then b.text:SetText(o[2] .. "  >") end end
+	end
+	b = self:Button("", function()
+		local cur, i = get(), 1
+		for k, o in ipairs(opts) do if o[1] == cur then i = k end end
+		set(opts[i % #opts + 1][1])
+		paint()
+	end, 160, 180)
+	paint()
 end
 
 function Page:Button(label, onClick, width, x)

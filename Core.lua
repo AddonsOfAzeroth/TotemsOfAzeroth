@@ -18,6 +18,7 @@ local accountDefaults = {
 	minimap = { angle = 200, hide = false }, -- the shared minimap button
 	font = "roboto",
 	fontOutline = false,
+	uiScale = 1, -- used when Casters of Azeroth is not loaded
 }
 local charDefaults = {
 	points = {},

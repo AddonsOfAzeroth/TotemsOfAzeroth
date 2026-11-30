@@ -82,6 +82,8 @@ function W:Build()
 	f:EnableMouse(true)
 	f:SetMovable(true)
 	f:SetClampedToScreen(true)
+	-- the UI scale; after a change its saved spot follows
+	S:Scaled(f, nil, function(fr) ToA.char.points.sets = S:PointOf(fr) end)
 	f:Hide()
 	tinsert(UISpecialFrames, "TotemsOfAzerothSets") -- Escape closes it
 
