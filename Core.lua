@@ -35,7 +35,10 @@ local charDefaults = {
 		glow = true,         -- the element the rotation helper suggests glows
 		hideBlizzard = true, -- Blizzard's own totem bar, where the client has one
 		chosen = {},         -- [element key] = totem name (before sets)
-		mode = "auto",       -- the set in use: auto or solo / elite / boss / group / aoe
+		mode = "auto",       -- the set in use: auto, solo / elite / boss / group / aoe, call, or one of your own ("c1")
+		pickOnly = true,     -- a click in an element's list on the bar only picks the totem (nothing is placed)
+		custom = {},         -- your own sets: { key = "c1", name = "Raid" }, in order
+		hidden = {},         -- [built-in set] = true: not in the cycle, auto skips it
 		sets = {},           -- [set][element key] = totem name, or false = left out
 		alt = {},            -- [element key] = right-click totem
 	},

@@ -93,21 +93,27 @@ local SET_DEFAULT = {
 }
 T.SET_DEFAULT = SET_DEFAULT
 
--- the situation right now: your fixed choice, or (auto) boss, many enemies, group, elite, solo
+-- the situation right now: your fixed choice (a set, one of your own, or Call of the
+-- Elements), or (auto) boss, many enemies, group, elite, solo; auto skips sets you hid
 function T:SetKey(ctx)
 	local mode = cfg().mode
-	if mode and mode ~= "auto" and SET_DEFAULT[mode] then return mode end
+	if mode and mode ~= "auto" and self:IsSet(mode) then return mode end
 	local class = UnitExists("target") and Safe(UnitClassification("target"), nil)
 	local lvl = UnitExists("target") and Safe(UnitLevel("target"), nil)
-	if class == "worldboss" or lvl == -1 or (ctx and ctx.targetIsBoss) then return "boss" end
-	if ctx and ctx.aoe then return "aoe" end
-	if IsInGroup and IsInGroup() then return "group" end
-	if class == "elite" or class == "rareelite" then return "elite" end
+	local function on(k) return not self:Hidden(k) end
+	if (class == "worldboss" or lvl == -1 or (ctx and ctx.targetIsBoss)) and on("boss") then return "boss" end
+	if ctx and ctx.aoe and on("aoe") then return "aoe" end
+	if IsInGroup and IsInGroup() and on("group") then return "group" end
+	if (class == "elite" or class == "rareelite") and on("elite") then return "elite" end
 	return "solo"
 end
 
 -- the totem of an element in a set, or nil when the set leaves that element out
 function T:Pick(e, key)
+	if key == "call" then
+		local n = self.callSlots[e.slot]
+		return n or nil
+	end
 	local c = cfg()
 	local set = c.sets[key]
 	local v = set and set[e.key]
@@ -205,17 +211,115 @@ end
 local MODES = { "auto", "solo", "elite", "boss", "group", "aoe" }
 local LABEL = { auto = "Auto", solo = "Solo", elite = "Elite", boss = "Boss", group = "Group", aoe = "AoE",
 	earth = "Earth", fire = "Fire", water = "Water", air = "Air" }
-local SHORT = { auto = "A", solo = "S", elite = "E", boss = "B", group = "G", aoe = "AoE" }
+local SHORT = { auto = "A", solo = "S", elite = "E", boss = "B", group = "G", aoe = "AoE", call = "CotE" }
 T.MODES = MODES
 T.LABEL = LABEL
+
+---------------------------------------------------------------------------
+-- Your own sets ({ key = "c1", name = "Raid" }, in the order you made them),
+-- the Call of the Elements set (Blizzard's four slots are the set), and
+-- built-in sets you hid (not in the cycle, auto skips them; solo always stays)
+---------------------------------------------------------------------------
+local MAX_NAME = 24
+
+function T:Custom()
+	local c = cfg()
+	if type(c.custom) ~= "table" then c.custom = {} end
+	return c.custom
+end
+
+function T:CustomOf(key)
+	for _, s in ipairs(self:Custom()) do if s.key == key then return s end end
+end
+
+function T:Hidden(key)
+	local h = cfg().hidden
+	return key ~= "solo" and SET_DEFAULT[key] ~= nil and type(h) == "table" and h[key] == true
+end
+
+function T:IsSet(key)
+	if SET_DEFAULT[key] then return true end
+	if key == "call" then return self:HasCall() end
+	return self:CustomOf(key) ~= nil
+end
+
+-- the name people read: "Solo", "Call of the Elements", "Raid"
+function T:SetName(key)
+	if key == "call" then return CALL end
+	local s = self:CustomOf(key)
+	if s then return s.name end
+	return L[LABEL[key] or key]
+end
+
+-- short, for the set button: "S", "CotE", "Rai"
+function T:Short(key)
+	if SHORT[key] then return SHORT[key] end
+	local s = self:CustomOf(key)
+	return s and s.name:sub(1, 3) or "?"
+end
+
+-- the sets the set button cycles through, in order
+function T:Modes()
+	local out = { "auto" }
+	for _, k in ipairs(SETS) do if not self:Hidden(k) then out[#out + 1] = k end end
+	if self:HasCall() then out[#out + 1] = "call" end
+	for _, s in ipairs(self:Custom()) do out[#out + 1] = s.key end
+	return out
+end
+
+local function cleanName(name)
+	name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+	if #name > MAX_NAME then name = name:sub(1, MAX_NAME) end
+	return name ~= "" and name or nil
+end
+T.CleanName = cleanName
+
+-- a new set of your own (every element left out until you pick); returns its key
+function T:AddCustom(name)
+	name = cleanName(name)
+	if not name then return end
+	local c = cfg()
+	c.nextCustom = (tonumber(c.nextCustom) or 0) + 1
+	local key = "c" .. c.nextCustom
+	local list = self:Custom()
+	list[#list + 1] = { key = key, name = name }
+	c.sets[key] = {}
+	return key
+end
+
+function T:RenameCustom(key, name)
+	local s, n = self:CustomOf(key), cleanName(name)
+	if s and n then s.name = n return true end
+end
+
+function T:DeleteCustom(key)
+	local list, c = self:Custom(), cfg()
+	for i, s in ipairs(list) do
+		if s.key == key then
+			table.remove(list, i)
+			c.sets[key] = nil
+			if c.mode == key then c.mode = "auto" end
+			return true
+		end
+	end
+end
+
+function T:SetHidden(key, hide)
+	if key == "solo" or not SET_DEFAULT[key] then return end
+	local c = cfg()
+	if type(c.hidden) ~= "table" then c.hidden = {} end
+	c.hidden[key] = hide and true or nil
+	if hide and c.mode == key then c.mode = "auto" end
+end
 
 -- the set button: auto, or one set you fix (out of combat: the buttons change)
 function T:CycleMode(dir)
 	if InCombatLockdown() then return end
 	local c = cfg()
+	local modes = self:Modes()
 	local i = 1
-	for k, m in ipairs(MODES) do if m == (c.mode or "auto") then i = k end end
-	c.mode = MODES[(i - 1 + dir) % #MODES + 1]
+	for k, m in ipairs(modes) do if m == (c.mode or "auto") then i = k end end
+	c.mode = modes[(i - 1 + dir) % #modes + 1]
 	self:Layout()
 	self:Update()
 end
@@ -225,10 +329,13 @@ function T:SetTooltip(owner)
 	local key = self.setKey or "solo"
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
 	if (c.mode or "auto") == "auto" then
-		GameTooltip:AddLine(L["Totem set"] .. ": " .. L["Auto"] .. " (" .. L[LABEL[key]] .. ")", 1, 1, 1)
+		GameTooltip:AddLine(L["Totem set"] .. ": " .. L["Auto"] .. " (" .. self:SetName(key) .. ")", 1, 1, 1)
 		GameTooltip:AddLine(L["Auto picks the set from your target and group: boss, many enemies (AoE), group, elite, else solo."], 0.8, 0.8, 0.8, true)
 	else
-		GameTooltip:AddLine(L["Totem set"] .. ": " .. L[LABEL[key]], 1, 1, 1)
+		GameTooltip:AddLine(L["Totem set"] .. ": " .. self:SetName(key), 1, 1, 1)
+		if key == "call" then
+			GameTooltip:AddLine(L["This set is what Blizzard's Call of the Elements holds. Picking a totem here changes Call of the Elements; nothing is placed."], 0.8, 0.8, 0.8, true)
+		end
 	end
 	for _, e in ipairs(ELEMENTS) do
 		local n = self:Pick(e, key)
@@ -258,6 +365,9 @@ local function callBase()
 	if type(i) == "number" and i > 0 then return (i - 1) * (NUM_ACTIONBAR_BUTTONS or 12) end
 end
 
+-- the action slot before Call of the Elements' four (nil: the client has none)
+function T:CallBase() return callBase() end
+
 function T:HasCall()
 	return CK:Known(CALL) and callBase() ~= nil
 end
@@ -278,6 +388,7 @@ end
 -- the first element where Call of the Elements differs from your set: element, the totem it should hold (nil = empty)
 function T:CallDiff()
 	local key = self.setKey or "solo"
+	if key == "call" then return end
 	for _, e in ipairs(ELEMENTS) do
 		local want = self:Pick(e, key) or false
 		local have = self.callSlots[e.slot] or false
@@ -330,7 +441,7 @@ function T:AllTooltip(owner)
 		end
 		local d = owner.diff
 		if d then
-			GameTooltip:AddLine(L["Not your set (%s) yet: %s should be %s."]:format(L[LABEL[self.setKey or "solo"]],
+			GameTooltip:AddLine(L["Not your set (%s) yet: %s should be %s."]:format(self:SetName(self.setKey or "solo"),
 				L[LABEL[d.e.key]], d.want or L["empty"]), 1, 0.8, 0.2, true)
 			GameTooltip:AddLine(L["Shift-click: put your set in, one element per click (out of combat)."], 0.4, 0.8, 1, true)
 		else
@@ -512,6 +623,13 @@ function T:FlyoutButton(i)
 		local c = cfg()
 		local key = T.setKey or "solo"
 		local n = self:GetAttribute("spell")
+		if key == "call" and button ~= "RightButton" then
+			-- the click put it in Call of the Elements (Blizzard's slot): read it back
+			C_Timer.After(0.3, function()
+				CK:OutOfCombat("totems-layout", function() T:ReadCall() T:Layout() T:Update() CK:Fire("SETTINGS", "totems-call") end)
+			end)
+			return
+		end
 		if self.none then
 			c.sets[key] = c.sets[key] or {}
 			c.sets[key][e.key] = false
@@ -534,15 +652,35 @@ function T:OpenFlyout(owner)
 	local fly = self.bar.fly
 	local known = self:Known(e)
 	if #known < 1 then return end
-	local pick, alt = self:Pick(e, self.setKey or "solo"), cfg().alt[e.key]
-	local setName = L[LABEL[self.setKey or "solo"]]
+	local key = self.setKey or "solo"
+	local pick, alt = self:Pick(e, key), cfg().alt[e.key]
+	local setName = self:SetName(key)
+	local base = key == "call" and callBase()
+	local pickOnly = cfg().pickOnly ~= false
+	-- what a left click does: put it in Call of the Elements, only choose it, or cast and choose it
+	local function leftClick(b, n)
+		if base then
+			b:SetAttribute("type", "multispell")
+			b:SetAttribute("action", base + e.slot)
+			b:SetAttribute("spell", n and CK:SpellID(n) or 0) -- multispell: the slot gets this spell id, 0 = empty
+		elseif pickOnly or not n then
+			b:SetAttribute("type", "macro")
+			b:SetAttribute("macrotext", "/stopmacro")
+			b:SetAttribute("spell", n)
+		else
+			b:SetAttribute("type", "spell")
+			b:SetAttribute("spell", n)
+		end
+	end
+	local hint = base and L["Click: put it in Call of the Elements (nothing is placed)."]
+		or pickOnly and L["Click: use it in the set %s (nothing is placed)."]:format(setName)
+		or L["Click: cast it and use it in the set %s."]:format(setName)
 	for i, n in ipairs(known) do
 		local b = self:FlyoutButton(i)
 		b.none = nil
-		b:SetAttribute("type", "spell")
-		b:SetAttribute("spell", n)
+		leftClick(b, n)
 		b.icon:SetTexture(CK:SpellTexture(n))
-		b.hint = L["Click: cast it and use it in the set %s. Right-click: make it this element's right-click totem."]:format(setName)
+		b.hint = hint .. " " .. L["Right-click: make it this element's right-click totem."]
 			.. (n == alt and ("\n" .. L["Right-click totem now."]) or "")
 		b:ClearAllPoints()
 		b:SetPoint("BOTTOM", fly, "BOTTOM", 0, (i - 1) * (SIZE + GAP))
@@ -552,11 +690,10 @@ function T:OpenFlyout(owner)
 	-- last: leave this element out of the set
 	local none = self:FlyoutButton(#known + 1)
 	none.none = true
-	none:SetAttribute("type", "macro")
-	none:SetAttribute("macrotext", "/stopmacro")
-	none:SetAttribute("spell", nil)
+	leftClick(none, nil)
 	none.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
-	none.hint = L["Leave this element out of the set %s: the rotation helper will not suggest it there."]:format(setName)
+	none.hint = base and L["Empty this element's slot in Call of the Elements."]
+		or L["Leave this element out of the set %s: the rotation helper will not suggest it there."]:format(setName)
 	none:ClearAllPoints()
 	none:SetPoint("BOTTOM", fly, "BOTTOM", 0, #known * (SIZE + GAP))
 	none:SetBackdropBorderColor(unpack(pick == nil and S.colors.hint or { 0, 0, 0, 1 }))
@@ -590,6 +727,7 @@ function T:Layout()
 	local bar = self.bar
 	if not bar or InCombatLockdown() then return end
 	local c = cfg()
+	if self:HasCall() then self:ReadCall() end
 	self.setKey = self:SetKey()
 	local n = 1 -- the set button comes first
 	for _, b in ipairs(bar.elements) do
@@ -679,7 +817,7 @@ function T:Update(now)
 	local R = CK:RotationModule()
 	local key = self:SetKey(R and R.ctx)
 	local auto = (c.mode or "auto") == "auto"
-	bar.mode.text:SetText(auto and ("A:" .. SHORT[key]) or SHORT[key])
+	bar.mode.text:SetText(auto and ("A:" .. self:Short(key)) or self:Short(key))
 	for _, b in ipairs(bar.elements) do
 		if b:IsShown() then
 			local slot = b.element.slot
@@ -767,7 +905,7 @@ end
 function T:OnEnable()
 	if CK.playerClass ~= "SHAMAN" then return end
 	local c = cfg()
-	for _, k in ipairs({ "chosen", "sets", "alt" }) do
+	for _, k in ipairs({ "chosen", "sets", "alt", "custom", "hidden" }) do
 		if type(c[k]) ~= "table" then c[k] = {} end
 	end
 	c.mode = c.mode or "auto"
@@ -780,6 +918,13 @@ function T:OnEnable()
 	end)
 	CK:On("SPELLS_CHANGED", function() CK:OutOfCombat("totems-apply", function() self:Apply() end) end)
 	CK:On("PLAYER_TOTEM_UPDATE", function() self:Update() end)
+	CK:On("ACTIONBAR_SLOT_CHANGED", function()
+		if self.bar and not InCombatLockdown() and self:HasCall() then
+			self:ReadCall()
+			if self.setKey == "call" then self:Layout() self:Update() end
+			CK:Fire("SETTINGS", "totems-call")
+		end
+	end)
 	CK:On("UPDATE_SHAPESHIFT_FORM", function() self:Update() end)
 	-- a new target or group out of combat: the buttons follow the set
 	local function follow()
