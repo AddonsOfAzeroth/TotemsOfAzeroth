@@ -352,8 +352,31 @@ local function clock(s)
 end
 T.Clock = clock
 
+-- where a tooltip goes: above the button, but beside the flyout while one is open
+-- (the flyout opens above its button; the tooltip would cover it): right of the
+-- flyout column, or left of it near the right edge of the screen
+local function placeTooltip(self)
+	local fly = T.bar and T.bar.fly
+	local col = fly and fly:IsShown() and (self == fly.owner or self.inFlyout) and fly or nil
+	if not col then
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		return
+	end
+	GameTooltip:SetOwner(self, "ANCHOR_NONE")
+	GameTooltip:ClearAllPoints()
+	local right = col.GetRight and col:GetRight()
+	local screen = UIParent.GetRight and UIParent:GetRight()
+	local scale = (col.GetEffectiveScale and col:GetEffectiveScale() or 1) / (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1)
+	if right and screen and right * scale + 320 > screen then
+		GameTooltip:SetPoint("BOTTOMRIGHT", col, "BOTTOMLEFT", -GAP, 0)
+	else
+		GameTooltip:SetPoint("BOTTOMLEFT", col, "BOTTOMRIGHT", GAP, 0)
+	end
+end
+T.PlaceTooltip = placeTooltip
+
 local function spellTooltip(self)
-	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	placeTooltip(self)
 	local n = self:GetAttribute("spell")
 	local id = n and CK:SpellID(n)
 	if id and GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(id) elseif n then GameTooltip:AddLine(n, 1, 1, 1) end
@@ -410,8 +433,8 @@ function T:Build()
 		b.strip:SetHeight(3)
 		b.strip:SetColorTexture(e.color[1], e.color[2], e.color[3], 1)
 		b:SetScript("OnEnter", function(self)
-			spellTooltip(self)
 			T:OpenFlyout(self)
+			spellTooltip(self)
 		end)
 		b:SetScript("OnLeave", function()
 			GameTooltip_Hide()
@@ -468,6 +491,7 @@ function T:FlyoutButton(i)
 	local b = fly.buttons[i]
 	if b then return b end
 	b = newButton(fly, "TotemsOfAzerothPick" .. i)
+	b.inFlyout = true
 	b:SetAttribute("type", "spell")
 	-- right-click only marks it, it does not cast
 	b:SetAttribute("type2", "macro")
