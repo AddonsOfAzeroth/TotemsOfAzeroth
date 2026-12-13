@@ -24,6 +24,7 @@ Every totem is your own click: one click is one cast, or one slot of Call of the
 - `/toa` (or `/totems`): your totem sets
 - `/toa config`: settings
 - `/toa unlock` / `/toa lock`: move the bar
+- `/azeroth unlock` / `/azeroth lock`: without Casters of Azeroth, unlock or lock the frames of all Addons of Azeroth at once (the unlock above does the same then). Not in combat, not saved: after `/reload` everything is locked again. With Casters loaded, Casters' own lock applies, and `/azeroth unlock` unlocks that one.
 
 Minimap list (Addons of Azeroth, shamans only): click = your sets, shift-click = move the bar, right-click = settings.
 
@@ -35,7 +36,7 @@ Een totembalk voor shamans: één knop per element met de totem van je set, hoel
 
 Met Casters of Azeroth stelt de rotatiehulp de totems van je set voor en licht dat element op. Bij de eerste start worden je sets, instellingen en de plaats van de balk één keer overgenomen uit Casters. Eén klik is altijd één cast.
 
-Commando's: `/toa` (of `/totems`), `/toa config`, `/toa unlock` / `/toa lock`.
+Commando's: `/toa` (of `/totems`), `/toa config`, `/toa unlock` / `/toa lock`, `/azeroth unlock` / `/azeroth lock` (zonder Casters: alle Addons of Azeroth tegelijk).
 
 ---
 Font: Roboto (Apache License 2.0, see `media/LICENSE-Roboto.txt`).
